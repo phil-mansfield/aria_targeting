@@ -12,13 +12,13 @@ import (
 
 const (
 	InputBase  = "/sdf/home/p/phil1/misc/chinchilla"
-	OutputBase = "/sdf/home/p/phil1/misc/aria_targets/data/bounding_boxes"
+	OutputBase = "/sdf/home/p/phil1/misc/aria_targets/bboxes"
 )
 
 var (
 	ParticlePaths = map[string]string{
-		"L250_N512":  "L250_N512/snapshots/snapdir_099/snapshot_099.%d",
-		"L250_N1024": "L250_N1024/snapshots/snapdir_099/snapshot_099.%d",
+		"L250_N512":  "L250_N512/output/snapdir_099/snapshot_099.%d",
+		"L250_N1024": "L250_N1024/output/snapdir_099/snapshot_099.%d",
 		"L250_N2048": "L250_N2048/snapshots/snapdir_099/snapshot_099.%d",
 
 		"L125_N2048":         "L125_N2048/output/snapdir_099/snapshot_099.%d",
@@ -96,11 +96,16 @@ func GetFiles(pathFmt string) []string {
 	for {
 		path := fmt.Sprintf(pathFmt, len(paths))
 		path = fmt.Sprintf("%s/sim_data/%s", InputBase, path)
-
+		
 		_, err := os.Stat(path)
 		if err != nil {
+			if len(paths) == 0 {
+				panic(fmt.Sprintf("Unable to find %s", path))
+			}
+			
 			return paths
 		}
+		
 		paths = append(paths, path)
 	}
 }
@@ -121,15 +126,12 @@ func ReadByID(nTot int, files []string) ([][3]float32, error) {
 		return workers[worker].Load(files[job])
 	})
 
+	fmt.Printf("Workers: %d, Jobs: %d\n", nWorkers, nJobs)
+	
 	thread.WorkerQueue(nJobs, nWorkers, wrapper.Work)
 	err := wrapper.Error()
 
-	fmt.Printf("Total time: %.2f s", time.Since(ti).Seconds())
-
-	for i := range workers {
-		fmt.Printf("Worker %d times: %.2f s", i)
-	}
-
+	fmt.Printf("Total time: %.2f s\n", time.Since(ti).Seconds())
 	return x, err
 }
 
@@ -139,7 +141,7 @@ type Worker struct {
 	JobTimes []float64
 
 	xBuf  [][3]float32
-	idBuf []int
+	idBuf []int64
 }
 
 func (w *Worker) Load(name string) error {
